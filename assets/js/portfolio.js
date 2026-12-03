@@ -17,6 +17,18 @@
   let streams = [];
   const decoding = new Map();
   const chunks = [];
+  const revealTargets = Array.from(document.querySelectorAll('[data-reveal]'));
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+  let pointerFrame = 0;
+  let lastTilt = null;
+  const resetDepth = () => {
+    if (lastTilt) {
+      lastTilt.style.setProperty('--tilt-x', '0deg');
+      lastTilt.style.setProperty('--tilt-y', '0deg');
+      lastTilt = null;
+    }
+  };
+  const reveal = (element) => { element.dataset.reveal = 'visible'; };
   const canAnimate = () => !manuallyPaused && !reducedMotion.matches && !document.hidden;
 
   const finishDecode = (chunk) => {
@@ -66,6 +78,76 @@
       observer.observe(heading);
     }
   });
+
+  // Stage the sections once; ordinary HTML stays visible when effects are unavailable.
+  if ('IntersectionObserver' in window && !reducedMotion.matches) {
+    const revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          reveal(entry.target);
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    }, {threshold: 0.12, rootMargin: '0px 0px -16px 0px'});
+    revealTargets.forEach((element, i) => {
+      element.style.setProperty('--reveal-delay', `${i % 3 * 80}ms`);
+      element.dataset.reveal = 'waiting';
+      revealObserver.observe(element);
+    });
+  } else revealTargets.forEach(reveal);
+
+  // A small amount of depth follows a mouse or trackpad. Touch keeps the full photo still.
+  document.addEventListener('pointermove', (event) => {
+    if (!canAnimate() || !finePointer.matches || pointerFrame) return;
+    const x = event.clientX;
+    const y = event.clientY;
+    const target = event.target instanceof Element ? event.target : null;
+    pointerFrame = window.requestAnimationFrame(() => {
+      pointerFrame = 0;
+      if (!canAnimate()) return;
+      root.style.setProperty('--cursor-x', `${x}px`);
+      root.style.setProperty('--cursor-y', `${y}px`);
+      const depth = target && target.closest('[data-depth]');
+      if (depth !== lastTilt) resetDepth();
+      if (depth) {
+        const rect = depth.getBoundingClientRect();
+        const px = Math.max(-0.5, Math.min(0.5, (x - rect.left) / rect.width - 0.5));
+        const py = Math.max(-0.5, Math.min(0.5, (y - rect.top) / rect.height - 0.5));
+        depth.style.setProperty('--tilt-x', `${-py * 10}deg`);
+        depth.style.setProperty('--tilt-y', `${px * 12}deg`);
+        lastTilt = depth;
+      }
+      const spot = target && target.closest('[data-spotlight]');
+      if (spot) {
+        const rect = spot.getBoundingClientRect();
+        spot.style.setProperty('--spot-x', `${x - rect.left}px`);
+        spot.style.setProperty('--spot-y', `${y - rect.top}px`);
+      }
+    });
+  }, {passive: true});
+  document.addEventListener('pointerleave', resetDepth);
+
+  const navLinks = Array.from(document.querySelectorAll('nav a[href^="#"]'));
+  const updateScroll = () => {
+    const distance = document.documentElement.scrollHeight - window.innerHeight;
+    root.style.setProperty('--scroll-progress', distance > 0 ? String(window.scrollY / distance) : '0');
+    let active = null;
+    navLinks.forEach((link) => {
+      const section = document.querySelector(link.getAttribute('href'));
+      if (section && section.getBoundingClientRect().top <= window.innerHeight * 0.45) active = link;
+    });
+    navLinks.forEach((link) => {
+      if (link === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  };
+  let scrollFrame = 0;
+  window.addEventListener('scroll', () => {
+    if (scrollFrame) return;
+    scrollFrame = window.requestAnimationFrame(() => { scrollFrame = 0; updateScroll(); });
+  }, {passive: true});
+  window.addEventListener('resize', updateScroll, {passive: true});
+  updateScroll();
 
   const resize = () => {
     if (!context) return;
@@ -119,7 +201,7 @@
   };
   const syncMotion = () => {
     const paused = manuallyPaused || reducedMotion.matches;
-    root.dataset.motion = paused ? 'paused' : 'playing';
+    root.dataset.motion = paused || document.hidden ? 'paused' : 'playing';
     if (toggle) {
       toggle.hidden = reducedMotion.matches;
       const label = manuallyPaused ? 'Play animation' : 'Pause animation';
@@ -130,7 +212,13 @@
     animationFrame = 0;
     lastFrame = 0;
     if (canAnimate()) animationFrame = window.requestAnimationFrame(tick);
-    else chunks.forEach(finishDecode);
+    else {
+      chunks.forEach(finishDecode);
+      resetDepth();
+      if (pointerFrame) window.cancelAnimationFrame(pointerFrame);
+      pointerFrame = 0;
+      if (paused) revealTargets.forEach(reveal);
+    }
   };
   if (toggle) toggle.addEventListener('click', () => {
     manuallyPaused = !manuallyPaused;

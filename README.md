@@ -7,6 +7,7 @@ HTML and CSS provide all content and navigation. A small local JavaScript file a
 
 - Update `index.html` for content and `assets/css/portfolio.css` for styling.
 - Animation and image loading enhancements are in `assets/js/portfolio.js`.
+- The personal visual treatment includes floating photo layers, blue orbital rings, pointer-based depth, hover lighting, section entrances, scroll progress and active navigation. The original photo proportions are preserved. Motion controls pause all decorative effects.
 - The supplied logo and original site photos are in `assets/img/`. WebP variants keep the complete photographs and reduce download sizes; original JPEGs remain as fallbacks.
 - Photos retain their original proportions on desktop and mobile.
 - The black and blue theme includes a canvas data-letter background and heading letter animations. Motion has a pause control, stops in background tabs, and honours reduced-motion preferences. Content remains usable without JavaScript.
@@ -17,6 +18,7 @@ HTML and CSS provide all content and navigation. A small local JavaScript file a
 ## Restore an earlier version
 
 - Original website: branch `backup/pre-redesign-2026-12-04`, commit `5901fe289b7a89a64b1999af5829162c5b106e08`.
+- Dark data-letter version before motion polish: branch `backup/before-motion-polish-2026-12-04`, commit `88d77f0e57af46b8a91bcef8a9c9d4906d9495e1`.
 - First redesign: branch `backup/before-refinements-2026-12-04`, commit `a1a349af113a221262e6bd6197946a5fdd662632`.
 
 To undo a change while preserving history, run `git revert <change-commit>` and push to `master`. Alternatively, restore the affected files from a backup branch, commit, and push.
