@@ -3,6 +3,7 @@
   'use strict';
   const root = document.documentElement;
   root.classList.add('js');
+  let introOpen = false;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const toggle = document.querySelector('.motion-toggle');
   const canvas = document.querySelector('.data-background');
@@ -29,7 +30,7 @@
     }
   };
   const reveal = (element) => { element.dataset.reveal = 'visible'; };
-  const canAnimate = () => !manuallyPaused && !reducedMotion.matches && !document.hidden;
+  const canAnimate = () => !manuallyPaused && !reducedMotion.matches && !document.hidden && !introOpen;
 
   const finishDecode = (chunk) => {
     chunk.element.classList.remove('is-decoding');
@@ -44,7 +45,7 @@
 
   // Keep the real heading text in place for accessibility and stable layout.
   // Only its decorative, aria-hidden overlay is scrambled.
-  document.querySelectorAll('h1, h2, .eyebrow').forEach((heading) => {
+  document.querySelectorAll('h1, h2:not(.intro-greeting), .eyebrow').forEach((heading) => {
     const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
     const nodes = [];
     while (walker.nextNode()) {
@@ -70,7 +71,7 @@
     heading.addEventListener('pointerenter', () => headingChunks.forEach(decode));
     if ('IntersectionObserver' in window) {
       const observer = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (!introOpen && entries.some((entry) => entry.isIntersecting)) {
           headingChunks.forEach(decode);
           observer.disconnect();
         }
@@ -83,7 +84,7 @@
   if ('IntersectionObserver' in window && !reducedMotion.matches) {
     const revealObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
-        if (entry.isIntersecting) {
+        if (entry.isIntersecting && !introOpen) {
           reveal(entry.target);
           revealObserver.unobserve(entry.target);
         }
@@ -242,4 +243,62 @@
   if (document.readyState === 'complete') pageReady();
   else window.addEventListener('load', pageReady, {once: true});
   window.setTimeout(pageReady, 2500);
+
+  // A welcome, not a network gate: it always opens the site within 3.2 seconds.
+  // Native dialog supplies focus trapping and an accessible dismissal control.
+  const intro = document.querySelector('#welcome-intro');
+  if (intro && typeof intro.showModal === 'function') {
+    const status = intro.querySelector('.intro-status');
+    const skip = intro.querySelector('.intro-skip');
+    const seenKey = 'amulya-welcome-v1';
+    let autoClose = 0;
+    let messageTimers = [];
+    let previousFocus = null;
+    const closeIntro = () => { if (intro.open) intro.close(); };
+    const finishIntro = () => {
+      if (!introOpen) return;
+      introOpen = false;
+      delete root.dataset.intro;
+      window.clearTimeout(autoClose);
+      messageTimers.forEach((timer) => window.clearTimeout(timer));
+      messageTimers = [];
+      syncMotion();
+      revealTargets.forEach((element) => {
+        const rect = element.getBoundingClientRect();
+        if (rect.top < window.innerHeight && rect.bottom > 0) reveal(element);
+      });
+      chunks.forEach((chunk) => {
+        const rect = chunk.element.getBoundingClientRect();
+        if (rect.top < window.innerHeight && rect.bottom > 0) decode(chunk);
+      });
+      const focusTarget = previousFocus && previousFocus !== document.body && previousFocus.isConnected
+        ? previousFocus : document.querySelector('#main');
+      if (focusTarget) focusTarget.focus({preventScroll: true});
+    };
+    const showIntro = () => {
+      if (intro.open) return;
+      previousFocus = document.activeElement;
+      status.textContent = 'Checking the vibe…';
+      introOpen = true;
+      root.dataset.intro = 'open';
+      try { intro.showModal(); }
+      catch { introOpen = false; delete root.dataset.intro; return; }
+      try { window.sessionStorage.setItem(seenKey, '1'); } catch { /* Storage is optional. */ }
+      syncMotion();
+      messageTimers = [
+        window.setTimeout(() => { status.textContent = 'SQL warmed up. Drumsticks too.'; }, 850),
+        window.setTimeout(() => { status.textContent = 'Ready. Let’s make some noise.'; }, 1850)
+      ];
+      autoClose = window.setTimeout(closeIntro, 3200);
+    };
+    skip.addEventListener('click', closeIntro);
+    intro.addEventListener('cancel', (event) => { event.preventDefault(); closeIntro(); });
+    intro.addEventListener('close', finishIntro);
+    window.addEventListener('pageshow', (event) => { if (event.persisted) closeIntro(); });
+    let seen = false;
+    try { seen = window.sessionStorage.getItem(seenKey) === '1'; } catch { /* Keep the skip control available. */ }
+    const isHomeEntry = !window.location.hash || ['#home', '#main'].includes(window.location.hash);
+    if (!seen && isHomeEntry && !reducedMotion.matches) showIntro();
+  }
+
 })();
