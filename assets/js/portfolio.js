@@ -1,0 +1,157 @@
+/* All effects run locally. Content and navigation work without JavaScript. */
+(() => {
+  'use strict';
+  const root = document.documentElement;
+  root.classList.add('js');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const toggle = document.querySelector('.motion-toggle');
+  const canvas = document.querySelector('.data-background');
+  const context = canvas ? canvas.getContext('2d', {alpha: true}) : null;
+  const alphabet = '01DATAISQLPYTHONETL{}';
+  let manuallyPaused = false;
+  let animationFrame = 0;
+  let lastFrame = 0;
+  let clock = 0;
+  let width = 0;
+  let height = 0;
+  let streams = [];
+  const decoding = new Map();
+  const chunks = [];
+  const canAnimate = () => !manuallyPaused && !reducedMotion.matches && !document.hidden;
+
+  const finishDecode = (chunk) => {
+    chunk.element.classList.remove('is-decoding');
+    chunk.overlay.textContent = chunk.original;
+    decoding.delete(chunk);
+  };
+  const decode = (chunk) => {
+    if (!canAnimate()) return;
+    chunk.element.classList.add('is-decoding');
+    decoding.set(chunk, clock);
+  };
+
+  // Keep the real heading text in place for accessibility and stable layout.
+  // Only its decorative, aria-hidden overlay is scrambled.
+  document.querySelectorAll('h1, h2, .eyebrow').forEach((heading) => {
+    const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+      if (walker.currentNode.textContent.trim()) nodes.push(walker.currentNode);
+    }
+    const headingChunks = nodes.map((node) => {
+      const original = node.textContent;
+      const element = document.createElement('span');
+      element.className = 'decode-chunk';
+      const real = document.createElement('span');
+      real.className = 'decode-real';
+      real.textContent = original;
+      const overlay = document.createElement('span');
+      overlay.className = 'decode-overlay';
+      overlay.setAttribute('aria-hidden', 'true');
+      overlay.textContent = original;
+      element.append(real, overlay);
+      node.replaceWith(element);
+      const chunk = {element, overlay, original};
+      chunks.push(chunk);
+      return chunk;
+    });
+    heading.addEventListener('pointerenter', () => headingChunks.forEach(decode));
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          headingChunks.forEach(decode);
+          observer.disconnect();
+        }
+      }, {threshold: 0.25});
+      observer.observe(heading);
+    }
+  });
+
+  const resize = () => {
+    if (!context) return;
+    width = window.innerWidth;
+    height = window.innerHeight;
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    const count = Math.max(6, Math.floor(width / 66));
+    streams = Array.from({length: count}, (_, i) => ({
+      x: (i + 0.5) * width / count,
+      offset: ((i * 193) % (height + 230)) - 150,
+      speed: 0.016 + (i % 5) * 0.004,
+      seed: i * 7,
+      length: 7 + i % 5
+    }));
+    drawField();
+  };
+  const drawField = () => {
+    if (!context) return;
+    context.clearRect(0, 0, width, height);
+    context.font = '13px ui-monospace, SFMono-Regular, Consolas, monospace';
+    context.textAlign = 'center';
+    for (const stream of streams) {
+      const y = ((stream.offset + clock * stream.speed) % (height + 240) + height + 240) % (height + 240) - 110;
+      for (let j = 0; j < stream.length; j++) {
+        const char = alphabet[(stream.seed + j * 3 + Math.floor(clock / 420)) % alphabet.length];
+        const opacity = (1 - j / stream.length) * 0.38;
+        context.fillStyle = j === 0 ? `rgba(111,199,255,${opacity})` : `rgba(45,137,232,${opacity})`;
+        context.fillText(char, stream.x, y - j * 20);
+      }
+    }
+  };
+  const tick = (now) => {
+    if (!canAnimate()) { animationFrame = 0; return; }
+    if (!lastFrame || now - lastFrame >= 50) {
+      clock += lastFrame ? Math.min(now - lastFrame, 100) : 50;
+      lastFrame = now;
+      drawField();
+      for (const [chunk, start] of decoding) {
+        const progress = Math.min((clock - start) / 650, 1);
+        if (progress >= 1) { finishDecode(chunk); continue; }
+        const revealed = Math.floor(progress * chunk.original.length);
+        chunk.overlay.textContent = Array.from(chunk.original, (char, i) => (
+          i < revealed || /\s|[.,/&–—]/.test(char) ? char : alphabet[Math.floor(Math.random() * alphabet.length)]
+        )).join('');
+      }
+    }
+    animationFrame = window.requestAnimationFrame(tick);
+  };
+  const syncMotion = () => {
+    const paused = manuallyPaused || reducedMotion.matches;
+    root.dataset.motion = paused ? 'paused' : 'playing';
+    if (toggle) {
+      toggle.hidden = reducedMotion.matches;
+      const label = manuallyPaused ? 'Play animation' : 'Pause animation';
+      toggle.setAttribute('aria-label', label);
+      toggle.title = label;
+    }
+    if (animationFrame) window.cancelAnimationFrame(animationFrame);
+    animationFrame = 0;
+    lastFrame = 0;
+    if (canAnimate()) animationFrame = window.requestAnimationFrame(tick);
+    else chunks.forEach(finishDecode);
+  };
+  if (toggle) toggle.addEventListener('click', () => {
+    manuallyPaused = !manuallyPaused;
+    syncMotion();
+  });
+  reducedMotion.addEventListener('change', syncMotion);
+  document.addEventListener('visibilitychange', syncMotion);
+  window.addEventListener('resize', resize, {passive: true});
+  resize();
+  syncMotion();
+
+  document.querySelectorAll('img[data-photo]').forEach((img) => {
+    const frame = img.closest('.photo-frame');
+    if (!frame) return;
+    const ready = () => frame.classList.remove('is-loading');
+    img.addEventListener('load', ready);
+    img.addEventListener('error', ready);
+    if (!img.complete) frame.classList.add('is-loading');
+  });
+  const pageReady = () => { root.dataset.ready = 'true'; };
+  if (document.readyState === 'complete') pageReady();
+  else window.addEventListener('load', pageReady, {once: true});
+  window.setTimeout(pageReady, 2500);
+})();
