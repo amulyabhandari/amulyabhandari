@@ -244,15 +244,17 @@
   else window.addEventListener('load', pageReady, {once: true});
   window.setTimeout(pageReady, 2500);
 
-  // A welcome, not a network gate: it always opens the site within 3.2 seconds.
+  // A short drum-to-Namaste sequence, with an unconditional 3.2-second exit.
   // Native dialog supplies focus trapping and an accessible dismissal control.
   const intro = document.querySelector('#welcome-intro');
   if (intro && typeof intro.showModal === 'function') {
-    const status = intro.querySelector('.intro-status');
+    const sprite = intro.querySelector('.intro-sprite');
     const skip = intro.querySelector('.intro-skip');
-    const seenKey = 'amulya-welcome-v1';
+    const seenKey = 'amulya-welcome-v2';
     let autoClose = 0;
-    let messageTimers = [];
+    let frameTimers = [];
+    let assetTimeout = 0;
+    let sequenceStarted = false;
     let previousFocus = null;
     const closeIntro = () => { if (intro.open) intro.close(); };
     const finishIntro = () => {
@@ -260,8 +262,9 @@
       introOpen = false;
       delete root.dataset.intro;
       window.clearTimeout(autoClose);
-      messageTimers.forEach((timer) => window.clearTimeout(timer));
-      messageTimers = [];
+      frameTimers.forEach((timer) => window.clearTimeout(timer));
+      frameTimers = [];
+      window.clearTimeout(assetTimeout);
       syncMotion();
       revealTargets.forEach((element) => {
         const rect = element.getBoundingClientRect();
@@ -278,18 +281,39 @@
     const showIntro = () => {
       if (intro.open) return;
       previousFocus = document.activeElement;
-      status.textContent = 'Checking the vibe…';
+      sequenceStarted = false;
+      intro.dataset.phase = 'drumming';
+      sprite.style.left = '0%';
+      sprite.style.top = '0%';
       introOpen = true;
       root.dataset.intro = 'open';
       try { intro.showModal(); }
       catch { introOpen = false; delete root.dataset.intro; return; }
       try { window.sessionStorage.setItem(seenKey, '1'); } catch { /* Storage is optional. */ }
       syncMotion();
-      messageTimers = [
-        window.setTimeout(() => { status.textContent = 'SQL warmed up. Drumsticks too.'; }, 850),
-        window.setTimeout(() => { status.textContent = 'Ready. Let’s make some noise.'; }, 1850)
-      ];
       autoClose = window.setTimeout(closeIntro, 3200);
+      const frame = (index) => {
+        sprite.style.left = `${-(index % 3) * 100}%`;
+        sprite.style.top = `${-Math.floor(index / 3) * 100}%`;
+      };
+      const beginSequence = () => {
+        if (!intro.open || sequenceStarted) return;
+        sequenceStarted = true;
+        window.clearTimeout(assetTimeout);
+        const steps = [[120,1],[260,2],[400,1],[540,2],[680,0],[820,1],[960,2],[1120,3],[1380,4],[1840,5]];
+        frameTimers = steps.map(([delay,index]) => window.setTimeout(() => {
+          if (!intro.open) return;
+          frame(index);
+          if (index >= 4) intro.dataset.phase = 'namaste';
+        }, delay));
+      };
+      if (sprite.complete && sprite.naturalWidth > 0) beginSequence();
+      else {
+        sprite.addEventListener('load', beginSequence, {once: true});
+        sprite.addEventListener('error', closeIntro, {once: true});
+        // A missing or slow decorative asset must never hold up the website.
+        assetTimeout = window.setTimeout(closeIntro, 900);
+      }
     };
     skip.addEventListener('click', closeIntro);
     intro.addEventListener('cancel', (event) => { event.preventDefault(); closeIntro(); });

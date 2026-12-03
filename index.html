@@ -17,37 +17,17 @@
   <link rel="icon" href="assets/img/favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/img/amulya-logo.png">
   <link rel="preload" as="image" href="assets/img/portrait-960.webp" imagesrcset="assets/img/portrait-480.webp 480w, assets/img/portrait-960.webp 960w" imagesizes="(max-width: 760px) calc(100vw - 40px), 440px">
-  <link rel="stylesheet" href="assets/css/portfolio.css?v=5">
-  <script src="assets/js/portfolio.js?v=5" defer></script>
+  <link rel="preload" as="image" href="assets/img/welcome-boy-sprites.webp">
+  <link rel="stylesheet" href="assets/css/portfolio.css?v=6">
+  <script src="assets/js/portfolio.js?v=6" defer></script>
 </head>
 <body>
-  <dialog class="welcome-intro" id="welcome-intro" aria-labelledby="intro-greeting" aria-describedby="intro-copy intro-punchline">
+  <dialog class="welcome-intro" id="welcome-intro" aria-labelledby="intro-greeting" aria-describedby="intro-description" data-phase="drumming">
     <div class="intro-shell">
-      <div class="intro-brand"><img src="assets/img/amulya-logo.png" width="884" height="866" alt=""><span>AMULYA BHANDARI</span></div>
-      <div class="intro-mascot" aria-hidden="true">
-        <svg viewBox="0 0 180 158" fill="none">
-          <ellipse class="mascot-shadow" cx="90" cy="148" rx="43" ry="5" fill="#1d73bd" opacity=".22"/>
-          <g class="mascot-body">
-            <path d="M51 54v57c0 19 78 19 78 0V54" fill="#0c2745" stroke="#63b8ff" stroke-width="2.5"/>
-            <ellipse cx="90" cy="54" rx="39" ry="14" fill="#153c61" stroke="#8dd3ff" stroke-width="2.5"/>
-            <path d="M52 90c9 13 67 13 76 0M52 107c9 13 67 13 76 0" stroke="#4b91c9" stroke-width="2"/>
-            <path d="M64 71h20v10c-1 8-17 8-19 0l-1-10ZM96 71h20l-1 10c-2 8-18 8-19 0V71Z" fill="#06101f" stroke="#b5e7ff" stroke-width="2"/>
-            <path d="M84 75c4-3 8-3 12 0M69 75l7 4M101 75l7 4" stroke="#9edfff" stroke-width="2"/>
-            <path d="M82 100c5 4 11 4 16-1" stroke="#b5e7ff" stroke-width="2"/>
-            <path d="m71 127-6 15h12m32-15 6 15h-12" stroke="#67b9f5" stroke-width="3"/>
-          </g>
-          <g class="drumstick drumstick-left"><path d="m50 89-22-9" stroke="#75c5ff" stroke-width="4"/><circle cx="28" cy="80" r="5" fill="#8ed6ff"/><path d="m28 79 11-44" stroke="#e4cc9d" stroke-width="3"/></g>
-          <g class="drumstick drumstick-right"><path d="m130 89 22-9" stroke="#75c5ff" stroke-width="4"/><circle cx="152" cy="80" r="5" fill="#8ed6ff"/><path d="m152 79-12-44" stroke="#e4cc9d" stroke-width="3"/></g>
-          <path class="intro-note note-left" d="M25 33V20l10-3v12m-10 3c-4-2-8 3-4 5 3 2 6-1 4-5Zm10-4c-4-2-8 3-4 5 3 2 6-1 4-5Z" stroke="#5ab4ff" stroke-width="1.7"/>
-          <path class="intro-note note-right" d="M151 26V14l8 3m-8 8c-4-2-8 3-4 5 3 2 6-1 4-5Z" stroke="#90d4ff" stroke-width="1.7"/>
-        </svg>
-      </div>
-      <h2 class="intro-greeting" id="intro-greeting" lang="ne">नमस्ते!</h2>
-      <p class="intro-copy" id="intro-copy">Engineer mode: ready.</p>
-      <p class="intro-punchline" id="intro-punchline">Drummer mode: always on.</p>
-      <div class="intro-terminal" aria-hidden="true"><span class="terminal-prompt">&gt;</span><span class="intro-status">Checking the vibe…</span><span class="terminal-caret"></span></div>
-      <button class="intro-skip" type="button" autofocus>Skip intro</button>
-      <p class="intro-footnote">A quick soundcheck. Then we build.</p>
+      <div class="intro-character" aria-hidden="true"><img class="intro-sprite" src="assets/img/welcome-boy-sprites.webp" width="1536" height="1024" alt="" fetchpriority="high" decoding="async"></div>
+      <h2 class="intro-greeting" id="intro-greeting" lang="ne">नमस्ते</h2>
+      <p class="visually-hidden" id="intro-description">A short cartoon greeting: a Nepali boy plays a drum, then greets you with Namaste.</p>
+      <button class="intro-skip" type="button" aria-label="Skip intro" autofocus>Skip</button>
     </div>
   </dialog>
 
